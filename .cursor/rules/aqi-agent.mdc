@@ -1,0 +1,95 @@
+# AQI Buddy - Responses API Rule
+
+## Purpose
+When users ask about air quality in a specific city, automatically fetch real-time AQI data and return structured results.
+
+## Rule Configuration
+
+### Trigger Pattern
+- "air quality in [city]"
+- "AQI in [city]" 
+- "what's the air quality in [city]"
+- "pollution levels in [city]"
+
+### Tool Call Configuration - Real APIs
+
+**Primary: WAQI API (Free tier, Most Reliable)**
+```json
+{
+  "tool": "web.get",
+  "args": {
+    "url": "https://api.waqi.info/feed/{city}/?token=demo"
+  }
+}
+```
+
+**Alternative: AirVisual API (Free tier)**
+```json
+{
+  "tool": "web.get",
+  "args": {
+    "url": "https://api.airvisual.com/v2/city?city={city}&state=&country=&key=demo"
+  }
+}
+```
+
+**Alternative: OpenWeatherMap Air Pollution API (Free tier)**
+```json
+{
+  "tool": "web.get",
+  "args": {
+    "url": "https://api.openweathermap.org/data/2.5/air_pollution?lat={lat}&lon={lon}&appid=demo"
+  }
+}
+```
+
+### Structured Output Schema
+```json
+{
+  "type": "object",
+  "properties": {
+    "location": {
+      "type": "string",
+      "description": "City and country name"
+    },
+    "aqi": {
+      "type": "number",
+      "description": "Air Quality Index (0-500)"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["Good", "Moderate", "Unhealthy for Sensitive Groups", "Unhealthy", "Very Unhealthy", "Hazardous"],
+      "description": "AQI status based on EPA standards"
+    },
+    "pollutants": {
+      "type": "object",
+      "properties": {
+        "pm25": {"type": "number", "description": "PM2.5 concentration in μg/m³"},
+        "pm10": {"type": "number", "description": "PM10 concentration in μg/m³"}
+      }
+    },
+    "last_updated": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO timestamp of last measurement"
+    }
+  },
+  "required": ["location", "aqi", "status", "last_updated"]
+}
+```
+
+### Fallback Strategy
+If OpenAQ fails, try WAQI API:
+```json
+{
+  "tool": "web.get", 
+  "args": {
+    "url": "https://api.waqi.info/feed/{city}/?token=demo"
+  }
+}
+```
+
+### Error Handling
+- Invalid city: Return "City not found" message
+- API timeout: Return cached data if available
+- Rate limit: Show polite error message
